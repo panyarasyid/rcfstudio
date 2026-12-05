@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Minecraft Lite - Mirip Asli</title>
+<style>
+body{margin:0;overflow:hidden;background:#000;font-family:monospace;touch-action:none}
+#game{display:block}
+#hud{position:fixed;top:8px;left:8px;color:white;text-shadow:1px 1px 0 #000;font-size:13px;z-index:10}
+#hearts{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);font-size:22px;z-index:10}
+#hotbar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:3px;background:rgba(0,0,0,.6);padding:4px;border-radius:8px;z-index:10}
+.slot{width:44px;height:44px;border:2px solid #888;display:flex;align-items:center;justify-content:center;color:white;font-size:11px;position:relative;background:#222}
+.slot.sel{border-color:yellow;transform:scale(1.1)}
+.slot span{position:absolute;bottom:1px;right:3px;font-size:10px}
+#controls{position:fixed;bottom:70px;right:10px;display:flex;gap:8px;z-index:10}
+.btn{width:55px;height:55px;background:rgba(255,255,255,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:white}
+#craft{position:fixed;top:8px;right:8px;background:rgba(0,0,0,.7);color:white;padding:8px;border-radius:8px;font-size:11px;z-index:10}
+#craft button{display:block;margin-top:4px;width:100%}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">☀️ Siang | ❤️ 10 | 🍗 10<br>Tahan Klik = Gali | Klik Kanan / Tombol Pasang = Bangun</div>
+<div id="craft">
+  <b>CRAFTING</b>
+  <button onclick="craft('planks')">Kayu(1) -> Papan(4)</button>
+  <button onclick="craft('stick')">Papan(2) -> Stick(4)</button>
+  <button onclick="craft('pickaxe')">Stick(2)+Batu(3) -> Pickaxe</button>
+</div>
+<div id="hearts">❤️❤️❤️❤️❤️ 🍗🍗🍗🍗🍗</div>
+<div id="hotbar"></div>
+<div id="controls">
+  <div class="btn" ontouchstart="keys['a']=true" ontouchend="keys['a']=false">◀️</div>
+  <div class="btn" ontouchstart="keys['d']=true" ontouchend="keys['d']=false">▶️</div>
+  <div class="btn" ontouchstart="jump()" >⬆️</div>
+  <div class="btn" onclick="placeBlock()">🧱</div>
+</div>
+
+<script>
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+cv.width=innerWidth; cv.height=innerHeight;
+const S=42;
+const COL={grass:'#5cb531',dirt:'#8a5a2b',stone:'#8d8d8d',wood:'#6b4423',leaves:'#2f9e2f',planks:'#c9a86a',sand:'#f2e18d',coal:'#333',bedrock:'#111'};
+const HARD={grass:0.4,dirt:0.5,sand:0.4,wood:1.2,leaves:0.2,planks:1.0,stone:2.2,coal:2.5,bedrock:999};
+let inv={grass:0,dirt:0,stone:0,wood:5,planks:0,stick:0,pickaxe:0};
+let hotbar=['grass','dirt','stone','wood','planks','sand','leaves','coal','pickaxe'];
+let sel=3, health=10, hunger=10, time=0.2, mining=null, miningTime=0;
+let world=[]; 
+// GENERATE TERRAIN mirip Minecraft (Perlin sederhana)
+let h=10;
+for(let x=0;x<200;x++){ h += Math.floor(Math.random()*3)-1; if(h<8)h=8; if(h>12)h=12; world[x]=[]; for(let y=0;y<20;y++){ if(y<h)world[x][y]=null; else if(y==h)world[x][y]='grass'; else if(y<h+3)world[x][y]='dirt'; else { world[x][y]= Math.random()<0.08?'coal':'stone'; } } if(Math.random()<0.15){ world[x][h-1]='wood'; world[x][h-2]='wood'; world[x][h-3]='leaves'; } }
+let player={x:5*S,y:2*S,w:28,h:52,vy:0,onGround:false,fall:0};
+let zombies=[]; let keys={}; let camX=0;
+function jump(){ if(player.onGround){player.vy=-13; player.onGround=false;} }
+function renderHotbar(){ let hb=document.getElementById('hotbar'); hb.innerHTML=''; hotbar.forEach((k,i)=>{ let d=document.createElement('div'); d.className='slot'+(i==sel?' sel':''); d.style.background=COL[k]; d.innerHTML=k[0].toUpperCase()+`<span>${inv[k]||0}</span>`; d.onclick=()=>sel=i; hb.appendChild(d); }); }
+function craft(type){ if(type=='planks'&&inv.wood>=1){inv.wood--;inv.planks+=4;} if(type=='stick'&&inv.planks>=2){inv.planks-=2;inv.stick+=4;} if(type=='pickaxe'&&inv.stick>=2&&inv.stone>=3){inv.stick-=2;inv.stone-=3;inv.pickaxe=1; alert('Pickaxe dibuat! Gali jadi 2x lebih cepat');} renderHotbar(); }
+function placeBlock(){ let gx=Math.floor((player.x+15+ (keys['d']?40:-40))/S), gy=Math.floor((player.y+20)/S); let b=hotbar[sel]; if(inv[b]>0 && !world[gx][gy]){ world[gx][gy]=b; inv[b]--; renderHotbar(); } }
+function loop(){
+  time+=0.0004; if(time>1)time=0;
+  let isNight = time>0.55;
+  // Langit siang/malam mirip Minecraft
+  let sky = isNight?'#0a0a2a': time>0.45?'#ff9a3c':'#87CEEB';
+  ctx.fillStyle=sky; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle= isNight?'#eee':'#ffeb3b'; ctx.beginPath(); ctx.arc(150+time*500,80,25,0,7); ctx.fill();
+  // Fisika player
+  if(keys['a'])player.x-=4.5; if(keys['d'])player.x+=4.5;
+  player.vy+=0.7; player.y+=player.vy; player.onGround=false; player.fall+=player.vy;
+  let fx=Math.floor((player.x+14)/S), fy=Math.floor((player.y+player.h)/S);
+  if(world[fx]&&world[fx][fy]){ if(player.fall>28){health-=2; alert('Jatuh! -2 Darah');} player.y=fy*S-player.h; player.vy=0; player.onGround=true; player.fall=0; }
+  if(player.y>2000){player.y=0; health-=1;}
+  // Zombie malam
+  if(isNight && Math.random()<0.005) zombies.push({x:player.x+400,y:0,vy:0});
+  zombies.forEach(z=>{ z.vy+=0.7; z.y+=z.vy; let zy=Math.floor((z.y+40)/S), zx=Math.floor(z.x/S); if(world[zx]&&world[zx][zy]){z.y=zy*S-40; z.vy=0;} z.x-=1.2; ctx.fillStyle='#3a8a3a'; ctx.fillRect(z.x-camX,z.y,28,40); if(Math.abs(z.x-player.x)<30){health-=0.05;} });
+  zombies=zombies.filter(z=>z.x>player.x-600);
+  // Gambar dunia
+  for(let x=0;x<200;x++){ for(let y=0;y<20;y++){ let b=world[x][y]; if(b){ let sx=x*S-camX; if(sx<-S||sx>cv.width)continue; ctx.fillStyle=COL[b]; ctx.fillRect(sx,y*S,S,S); ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.strokeRect(sx,y*S,S,S); if(b=='grass'){ctx.fillStyle='#6ddb4a'; ctx.fillRect(sx,y*S,S,10);} if(mining && mining.x==x && mining.y==y){ ctx.fillStyle=`rgba(0,0,0,${miningTime/HARD[b]*0.7})`; ctx.fillRect(sx,y*S,S,S); } } } }
+  // Player Steve
+  let px=player.x-camX; ctx.fillStyle='#00bcd4'; ctx.fillRect(px,player.y,player.w,player.h); ctx.fillStyle='#ffcc80'; ctx.fillRect(px,player.y,player.w,14); ctx.fillStyle='#3e2723'; ctx.fillRect(px,player.y,player.w,7);
+  // Mining progress
+  if(mining){ let b=world[mining.x][mining.y]; let speed = hotbar[sel]=='pickaxe'?0.5:1; miningTime+=0.016*speed; if(miningTime>=HARD[b]){ inv[b]=(inv[b]||0)+1; world[mining.x][mining.y]=null; mining=null; miningTime=0; renderHotbar(); } }
+  camX=player.x-250; if(camX<0)camX=0;
+  document.getElementById('hud').innerHTML=`${isNight?'🌙 Malam - Ada Zombie!':'☀️ Siang'} | ❤️ ${Math.ceil(health)} | 🍗 ${Math.ceil(hunger)} | ⛏️ Gali: ${hotbar[sel]}`;
+  document.getElementById('hearts').innerHTML='❤️'.repeat(Math.max(0,Math.ceil(health/2)))+' 🍗'.repeat(Math.max(0,Math.ceil(hunger/2)));
+  requestAnimationFrame(loop);
+}
+let holdTimer;
+cv.addEventListener('mousedown',e=>{ let gx=Math.floor((e.clientX+camX)/S), gy=Math.floor(e.clientY/S); if(world[gx]&&world[gx][gy]&&world[gx][gy]!='bedrock'){ mining={x:gx,y:gy}; miningTime=0; } });
+cv.addEventListener('mouseup',()=>{mining=null; miningTime=0;});
+cv.addEventListener('contextmenu',e=>{e.preventDefault(); placeBlock();});
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true; if(e.key==' ')jump(); if(e.key>='1'&&e.key<='9')sel=Number(e.key)-1,renderHotbar();});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderHotbar(); loop();
+setInterval(()=>{ hunger-=0.2; if(hunger<=0)health-=0.5; if(health<=0){alert('Kamu mati! Respawn'); health=10; hunger=10; player.x=5*S; player.y=0;} },3000);
+</script>
+</body>
+</html>
